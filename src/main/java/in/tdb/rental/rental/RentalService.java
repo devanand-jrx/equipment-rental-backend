@@ -5,12 +5,11 @@ import in.tdb.rental.equipment.Equipment;
 import in.tdb.rental.equipment.EquipmentRepository;
 import java.time.Clock;
 import java.time.LocalDate;
-import java.util.HashSet;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
-import java.util.function.Function;
-import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -19,13 +18,16 @@ public class RentalService {
 
     private final RentalRepository rentalRepository;
     private final RentalSearchQuery rentalSearchQuery;
+    private final RentalItemRepository rentalItemRepository;
     private final EquipmentRepository equipmentRepository;
     private final Clock clock;
 
     public RentalService(RentalRepository rentalRepository, RentalSearchQuery rentalSearchQuery,
-                         EquipmentRepository equipmentRepository, Clock clock) {
+                         RentalItemRepository rentalItemRepository, EquipmentRepository equipmentRepository,
+                         Clock clock) {
         this.rentalRepository = rentalRepository;
         this.rentalSearchQuery = rentalSearchQuery;
+        this.rentalItemRepository = rentalItemRepository;
         this.equipmentRepository = equipmentRepository;
         this.clock = clock;
     }
@@ -33,8 +35,12 @@ public class RentalService {
     @Transactional
     public RentalResponse create(CreateRentalRequest request) {
         requireValidDateRange(request.startDate(), request.endDate());
-        List<Long> equipmentIds = distinctEquipmentIds(request.items());
-        Map<Long, Equipment> equipmentById = rentableEquipment(equipmentIds);
+        Map<Long, Integer> requestedByEquipment = requestedQuantities(request.items());
+        Map<Long, Equipment> equipmentById = lockRentableEquipmentInIdOrder(requestedByEquipment.keySet());
+        List<ReservedSpan> reservedSpans = rentalItemRepository.findReservedSpans(equipmentById.keySet(),
+                request.startDate(), request.endDate(), RentalStatus.CANCELLED);
+        StockCheck.requireStockOnEveryDay(request.startDate(), request.endDate(), requestedByEquipment,
+                equipmentById, reservedSpans);
 
         Rental rental = new Rental(request.customerName().trim(), request.customerPhone(),
                 request.startDate(), request.endDate(), clock.instant());
@@ -76,29 +82,27 @@ public class RentalService {
         }
     }
 
-    private static List<Long> distinctEquipmentIds(List<CreateRentalRequest.Item> items) {
-        Set<Long> seen = new HashSet<>();
+    private static Map<Long, Integer> requestedQuantities(List<CreateRentalRequest.Item> items) {
+        Map<Long, Integer> requested = new LinkedHashMap<>();
         for (CreateRentalRequest.Item item : items) {
-            if (!seen.add(item.equipmentId())) {
+            if (requested.putIfAbsent(item.equipmentId(), item.quantity()) != null) {
                 throw ApiException.badRequest("DUPLICATE_EQUIPMENT",
                         "Equipment " + item.equipmentId() + " appears more than once; combine the quantities");
             }
         }
-        return seen.stream().sorted().toList();
+        return requested;
     }
 
-    private Map<Long, Equipment> rentableEquipment(List<Long> equipmentIds) {
-        Map<Long, Equipment> equipmentById = equipmentRepository.findAllById(equipmentIds).stream()
-                .collect(Collectors.toMap(Equipment::getId, Function.identity()));
-        for (Long id : equipmentIds) {
-            Equipment equipment = equipmentById.get(id);
-            if (equipment == null) {
-                throw ApiException.unprocessable("EQUIPMENT_NOT_FOUND", "Equipment " + id + " does not exist");
-            }
+    private Map<Long, Equipment> lockRentableEquipmentInIdOrder(Collection<Long> equipmentIds) {
+        Map<Long, Equipment> equipmentById = new HashMap<>();
+        for (Long id : equipmentIds.stream().sorted().toList()) {
+            Equipment equipment = equipmentRepository.lockById(id).orElseThrow(() ->
+                    ApiException.unprocessable("EQUIPMENT_NOT_FOUND", "Equipment " + id + " does not exist"));
             if (!equipment.isActive()) {
                 throw ApiException.unprocessable("EQUIPMENT_INACTIVE",
                         "Equipment " + id + " (" + equipment.getName() + ") is not available for rental");
             }
+            equipmentById.put(id, equipment);
         }
         return equipmentById;
     }
