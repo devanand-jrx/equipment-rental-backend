@@ -1,12 +1,13 @@
 package in.tdb.rental.rental;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 
 public record RentalResponse(Long id, String customerName, String customerPhone, LocalDate startDate,
                              LocalDate endDate, long rentalDays, RentalStatus status, BigDecimal totalCharge,
-                             List<Line> items) {
+                             Instant cancelledAt, List<Line> items) {
 
     public record Line(Long equipmentId, String equipmentName, int quantity, BigDecimal dailyRate,
                        BigDecimal lineCharge) {
@@ -19,6 +20,6 @@ public record RentalResponse(Long id, String customerName, String customerPhone,
                 .toList();
         return new RentalResponse(rental.getId(), rental.getCustomerName(), rental.getCustomerPhone(),
                 rental.getStartDate(), rental.getEndDate(), rental.rentalDays(), rental.getStatus(),
-                rental.getTotalCharge(), lines);
+                rental.getTotalCharge(), rental.getCancelledAt(), lines);
     }
 }
