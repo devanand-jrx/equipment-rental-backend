@@ -20,7 +20,7 @@ public class EquipmentService {
     @Transactional
     public EquipmentResponse create(EquipmentRequest request) {
         String name = request.name().trim();
-        if (equipmentRepository.existsByNameIgnoreCase(name)) {
+        if (equipmentRepository.existsByNameKey(Equipment.nameKey(name))) {
             throw nameTaken(name);
         }
         Equipment equipment = new Equipment(name, request.dailyRate(), request.totalQuantity(),
@@ -32,7 +32,7 @@ public class EquipmentService {
     public EquipmentResponse update(long id, EquipmentRequest request) {
         Equipment equipment = find(id);
         String name = request.name().trim();
-        if (equipmentRepository.existsByNameIgnoreCaseAndIdNot(name, id)) {
+        if (equipmentRepository.existsByNameKeyAndIdNot(Equipment.nameKey(name), id)) {
             throw nameTaken(name);
         }
         equipment.update(name, request.dailyRate(), request.totalQuantity(), request.activeOrDefault());

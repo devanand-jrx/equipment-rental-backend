@@ -5,9 +5,9 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface EquipmentRepository extends JpaRepository<Equipment, Long> {
 
-    boolean existsByNameIgnoreCase(String name);
+    boolean existsByNameKey(String nameKey);
 
-    boolean existsByNameIgnoreCaseAndIdNot(String name, Long id);
+    boolean existsByNameKeyAndIdNot(String nameKey, Long id);
 
     List<Equipment> findAllByOrderByIdAsc();
 }

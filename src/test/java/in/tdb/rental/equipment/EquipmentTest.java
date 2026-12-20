@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import in.tdb.rental.support.IntegrationTest;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -35,6 +36,22 @@ class EquipmentTest extends IntegrationTest {
 
         assertThat(duplicate.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
         assertThat(duplicate.getBody().get("code").asText()).isEqualTo("EQUIPMENT_NAME_TAKEN");
+    }
+
+    @Test
+    void simultaneousCreatesOfTheSameNameInDifferentCaseCreateOnlyOne() throws Exception {
+        String name = uniqueName("Tripod");
+
+        List<ResponseEntity<JsonNode>> responses = simultaneously(10, n -> post("/api/equipment",
+                equipmentBody(n % 2 == 0 ? name.toLowerCase() : name.toUpperCase(), "150.00", 5, true)));
+
+        long created = responses.stream().filter(r -> r.getStatusCode() == HttpStatus.CREATED).count();
+        assertThat(created).as(responses.toString()).isEqualTo(1);
+        assertThat(responses).allSatisfy(r -> assertThat(r.getStatusCode()).as(r.toString())
+                .isIn(HttpStatus.CREATED, HttpStatus.CONFLICT));
+        long stored = get("/api/equipment").getBody().findValuesAsText("name").stream()
+                .filter(n -> n.equalsIgnoreCase(name)).count();
+        assertThat(stored).isEqualTo(1);
     }
 
     @Test
