@@ -39,6 +39,7 @@ public abstract class IntegrationTest {
     protected static final LocalDate JAN_12 = LocalDate.parse("2027-01-12");
 
     private static final AtomicInteger EQUIPMENT_NAMES = new AtomicInteger();
+    private static final AtomicInteger PHONES = new AtomicInteger();
 
     @Autowired
     protected TestRestTemplate http;
@@ -90,6 +91,14 @@ public abstract class IntegrationTest {
         return response.getBody().get("id").asLong();
     }
 
+    protected static String uniquePhone() {
+        return "9" + String.format("%09d", PHONES.incrementAndGet());
+    }
+
+    protected ResponseEntity<JsonNode> rent(String phone, LocalDate startDate, LocalDate endDate, long equipmentId, int quantity) {
+        return post("/api/rentals", rentalBody(phone, startDate, endDate, List.of(line(equipmentId, quantity))));
+    }
+
     protected static Map<String, Object> line(long equipmentId, int quantity) {
         return Map.of("equipmentId", equipmentId, "quantity", quantity);
     }
@@ -105,7 +114,7 @@ public abstract class IntegrationTest {
     }
 
     protected ResponseEntity<JsonNode> rent(LocalDate startDate, LocalDate endDate, long equipmentId, int quantity) {
-        return post("/api/rentals", rentalBody("9847012345", startDate, endDate, List.of(line(equipmentId, quantity))));
+        return rent("9847012345", startDate, endDate, equipmentId, quantity);
     }
 
     protected List<ResponseEntity<JsonNode>> simultaneously(int requests, IntFunction<ResponseEntity<JsonNode>> call) throws Exception {
