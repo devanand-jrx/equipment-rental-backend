@@ -8,6 +8,8 @@ import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.PessimisticLockingFailureException;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -66,6 +68,15 @@ public class GlobalExceptionHandler {
         log.warn("Integrity violation on {} {}: {}", req.getMethod(), req.getRequestURI(),
                 ex.getMostSpecificCause().getMessage());
         return build(HttpStatus.CONFLICT, "CONFLICT", "Request conflicts with existing data", req, List.of());
+    }
+
+    @ExceptionHandler(PessimisticLockingFailureException.class)
+    ResponseEntity<ApiError> handleLockTimeout(PessimisticLockingFailureException ex, HttpServletRequest req) {
+        log.warn("Lock wait gave up on {} {}: {}", req.getMethod(), req.getRequestURI(),
+                ex.getMostSpecificCause().getMessage());
+        ResponseEntity<ApiError> busy = build(HttpStatus.SERVICE_UNAVAILABLE, "BUSY_TRY_AGAIN",
+                "Another request is updating the same data; try again shortly", req, List.of());
+        return ResponseEntity.status(busy.getStatusCode()).header(HttpHeaders.RETRY_AFTER, "1").body(busy.getBody());
     }
 
     @ExceptionHandler(NoResourceFoundException.class)
