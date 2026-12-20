@@ -17,14 +17,15 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class RentalService {
 
-    static final int MAX_RENTAL_DAYS = 90;
-
     private final RentalRepository rentalRepository;
+    private final RentalSearchQuery rentalSearchQuery;
     private final EquipmentRepository equipmentRepository;
     private final Clock clock;
 
-    public RentalService(RentalRepository rentalRepository, EquipmentRepository equipmentRepository, Clock clock) {
+    public RentalService(RentalRepository rentalRepository, RentalSearchQuery rentalSearchQuery,
+                         EquipmentRepository equipmentRepository, Clock clock) {
         this.rentalRepository = rentalRepository;
+        this.rentalSearchQuery = rentalSearchQuery;
         this.equipmentRepository = equipmentRepository;
         this.clock = clock;
     }
@@ -49,6 +50,20 @@ public class RentalService {
                 .orElseThrow(() -> ApiException.notFound("Rental", id)));
     }
 
+    @Transactional(readOnly = true)
+    public RentalPage search(RentalSearch search) {
+        if (search.from() != null && search.to() != null && search.from().isAfter(search.to())) {
+            throw invalidDateRange("from must be on or before to");
+        }
+        List<Rental> pagePlusOne = rentalSearchQuery.findPagePlusOne(search);
+        boolean hasMore = pagePlusOne.size() > search.size();
+        List<Rental> page = hasMore ? pagePlusOne.subList(0, search.size()) : pagePlusOne;
+        String nextCursor = hasMore
+                ? new RentalSearchCursor(page.get(page.size() - 1).getStartDate(), page.get(page.size() - 1).getId()).encode()
+                : null;
+        return new RentalPage(page.stream().map(RentalPage.Summary::from).toList(), nextCursor);
+    }
+
     private void requireValidDateRange(LocalDate startDate, LocalDate endDate) {
         if (endDate.isBefore(startDate)) {
             throw invalidDateRange("endDate must be on or after startDate");
@@ -56,8 +71,8 @@ public class RentalService {
         if (startDate.isBefore(LocalDate.now(clock))) {
             throw invalidDateRange("startDate must not be in the past");
         }
-        if (Rental.rentalDays(startDate, endDate) > MAX_RENTAL_DAYS) {
-            throw invalidDateRange("A rental can last at most " + MAX_RENTAL_DAYS + " days");
+        if (Rental.rentalDays(startDate, endDate) > Rental.MAX_RENTAL_DAYS) {
+            throw invalidDateRange("A rental can last at most " + Rental.MAX_RENTAL_DAYS + " days");
         }
     }
 
