@@ -1,6 +1,7 @@
 package in.tdb.rental.rental;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import in.tdb.rental.support.IntegrationTest;
@@ -9,6 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -123,6 +125,20 @@ class RentalSearchTest extends IntegrationTest {
                 + "AND start_date >= DATE '2026-10-15' AND start_date <= DATE '2027-01-14' ORDER BY start_date, id LIMIT 21");
 
         assertThat(plan).containsIgnoringCase("idx_rental_start_id");
+    }
+
+    @Test
+    void databaseRefusesRentalsLongerThanTheLengthTheWindowSearchReliesOn() {
+        assertThat(insertRentalDirectly(JAN_10, JAN_10.plusDays(Rental.MAX_RENTAL_DAYS - 1L))).isEqualTo(1);
+
+        assertThatThrownBy(() -> insertRentalDirectly(JAN_10, JAN_10.plusDays(Rental.MAX_RENTAL_DAYS)))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("ck_rental_at_most_90_days");
+    }
+
+    private int insertRentalDirectly(LocalDate startDate, LocalDate endDate) {
+        return jdbc.update("INSERT INTO rental (customer_name, customer_phone, start_date, end_date, status, total_charge, created_at) "
+                + "VALUES ('Direct', ?, ?, ?, 'RESERVED', 0, CURRENT_TIMESTAMP)", uniquePhone(), startDate, endDate);
     }
 
     private List<Long> ids(String url) {
