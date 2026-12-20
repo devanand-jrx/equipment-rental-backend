@@ -54,6 +54,9 @@ public class Rental {
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
+    @Column(name = "cancelled_at")
+    private Instant cancelledAt;
+
     @OneToMany(mappedBy = "rental", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("id")
     private List<RentalItem> items = new ArrayList<>();
@@ -114,6 +117,10 @@ public class Rental {
 
     public Instant getCreatedAt() {
         return createdAt;
+    }
+
+    public Instant getCancelledAt() {
+        return cancelledAt;
     }
 
     public List<RentalItem> getItems() {

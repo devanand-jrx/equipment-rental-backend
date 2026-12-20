@@ -54,6 +54,11 @@ public class RentalController {
         return rentalService.search(new RentalSearch(status, phone, from, to, after, size));
     }
 
+    @PostMapping("/{id}/cancel")
+    public RentalResponse cancel(@PathVariable long id) {
+        return rentalService.cancel(id);
+    }
+
     @GetMapping("/{id}")
     public RentalResponse get(@PathVariable long id) {
         return rentalService.get(id);

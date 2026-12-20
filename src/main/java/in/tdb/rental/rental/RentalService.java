@@ -50,6 +50,19 @@ public class RentalService {
         return RentalResponse.from(rentalRepository.saveAndFlush(rental));
     }
 
+    @Transactional
+    public RentalResponse cancel(long id) {
+        int cancelled = rentalRepository.cancelIfReservedAndNotStarted(id, LocalDate.now(clock), clock.instant(),
+                RentalStatus.RESERVED, RentalStatus.CANCELLED);
+        Rental rental = rentalRepository.findById(id).orElseThrow(() -> ApiException.notFound("Rental", id));
+        boolean alreadyCancelled = rental.getStatus() == RentalStatus.CANCELLED;
+        if (cancelled == 0 && !alreadyCancelled) {
+            throw ApiException.conflict("RENTAL_STARTED",
+                    "Rental " + id + " started on " + rental.getStartDate() + " and can no longer be cancelled");
+        }
+        return RentalResponse.from(rental);
+    }
+
     @Transactional(readOnly = true)
     public RentalResponse get(long id) {
         return RentalResponse.from(rentalRepository.findById(id)
