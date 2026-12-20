@@ -24,6 +24,7 @@ mvn test
 | `PUT` | `/api/equipment/{id}` | Update an equipment type |
 | `GET` | `/api/equipment`, `/api/equipment/{id}` | List or read equipment types |
 | `POST` | `/api/rentals` | Reserve equipment: `customerName`, `customerPhone`, `startDate`, `endDate` (both inclusive), `items[{equipmentId, quantity}]` |
+| `GET` | `/api/rentals?status=&phone=&from=&to=&size=&cursor=` | Search rentals; every filter is optional. A rental matches `from`–`to` if any rental day falls in it. Ordered by start date, then id; pass `nextCursor` back as `cursor` for the next page |
 | `GET` | `/api/rentals/{id}` | Read a rental with its lines and charge |
 
 Dates are calendar dates in Indian Standard Time (`2027-01-10`). Money is exact to the paisa.
@@ -49,6 +50,6 @@ Every error response has the same JSON shape:
 | # | Problem | PR |
 |---|---------|----|
 | 1 | Equipment and Rental API | [#1](../../pull/1) |
-| 2 | Rental Search | |
+| 2 | Rental Search | [#2](../../pull/2) |
 | 3 | Overlapping Reservation Limits | |
 | 4 | Cancellation and Rental Revenue Report | |
