@@ -5,16 +5,26 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.fasterxml.jackson.databind.JsonNode;
 import in.tdb.rental.support.IntegrationTest;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.support.TransactionTemplate;
 
 class ReservationLimitTest extends IntegrationTest {
 
     @Autowired
     private JdbcTemplate jdbc;
+
+    @Autowired
+    private TransactionTemplate transactions;
 
     @Test
     void withTwoOfThreeProjectorsReservedOn11JanuaryTwoMoreFor10To12FailButOneSucceeds() {
@@ -85,6 +95,42 @@ class ReservationLimitTest extends IntegrationTest {
         jdbc.update("UPDATE rental SET status = 'CANCELLED' WHERE id = ?", rentalId);
 
         assertThat(rent(JAN_11, JAN_11, camera, 1).getStatusCode()).isEqualTo(HttpStatus.CREATED);
+    }
+
+    @Test
+    void rentalThatCannotGetTheStockLockInTimeIsToldToRetryNotGivenA500() throws Exception {
+        long camera = createEquipment("Camera", "800.00", 5);
+        CountDownLatch locked = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        ExecutorService holder = Executors.newSingleThreadExecutor();
+        try {
+            Future<?> holding = holder.submit(() -> transactions.executeWithoutResult(status -> {
+                jdbc.queryForList("SELECT id FROM equipment WHERE id = ? FOR UPDATE", camera);
+                locked.countDown();
+                awaitQuietly(release);
+            }));
+            assertThat(locked.await(5, TimeUnit.SECONDS)).isTrue();
+
+            ResponseEntity<JsonNode> response = rent(JAN_10, JAN_12, camera, 1);
+
+            release.countDown();
+            holding.get(5, TimeUnit.SECONDS);
+            assertThat(response.getStatusCode()).as(response.toString()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
+            assertThat(response.getBody().get("code").asText()).isEqualTo("BUSY_TRY_AGAIN");
+            assertThat(response.getHeaders().getFirst(HttpHeaders.RETRY_AFTER)).isEqualTo("1");
+            assertThat(reservedQuantity(camera)).isZero();
+        } finally {
+            release.countDown();
+            holder.shutdownNow();
+        }
+    }
+
+    private static void awaitQuietly(CountDownLatch latch) {
+        try {
+            latch.await(30, TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     private int reservedQuantity(long equipmentId) {

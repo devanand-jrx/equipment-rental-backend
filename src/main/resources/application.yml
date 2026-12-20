@@ -5,6 +5,8 @@ spring:
     url: jdbc:h2:mem:app;DB_CLOSE_DELAY=-1;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;LOCK_TIMEOUT=10000
     username: sa
     password: ""
+    hikari:
+      exception-override-class-name: in.tdb.rental.common.LockTimeoutKeepsConnection
   jpa:
     open-in-view: false
     hibernate:
