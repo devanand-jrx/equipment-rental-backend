@@ -25,6 +25,8 @@ import org.hibernate.type.SqlTypes;
 @Table(name = "rental")
 public class Rental {
 
+    public static final int MAX_RENTAL_DAYS = 90;
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
