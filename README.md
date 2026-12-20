@@ -16,6 +16,25 @@ mvn spring-boot:run          # http://localhost:8080
 mvn test
 ```
 
+## API
+
+| Method | Path | What |
+|---|---|---|
+| `POST` | `/api/equipment` | Create an equipment type: `name`, `dailyRate`, `totalQuantity`, `active` |
+| `PUT` | `/api/equipment/{id}` | Update an equipment type |
+| `GET` | `/api/equipment`, `/api/equipment/{id}` | List or read equipment types |
+| `POST` | `/api/rentals` | Reserve equipment: `customerName`, `customerPhone`, `startDate`, `endDate` (both inclusive), `items[{equipmentId, quantity}]` |
+| `GET` | `/api/rentals/{id}` | Read a rental with its lines and charge |
+
+Dates are calendar dates in Indian Standard Time (`2027-01-10`). Money is exact to the paisa.
+
+```bash
+curl -X POST localhost:8080/api/equipment -H 'Content-Type: application/json' \
+  -d '{"name":"Tripod","dailyRate":150.00,"totalQuantity":10,"active":true}'
+curl -X POST localhost:8080/api/rentals -H 'Content-Type: application/json' \
+  -d '{"customerName":"Meera","customerPhone":"9847012345","startDate":"2027-01-10","endDate":"2027-01-12","items":[{"equipmentId":1,"quantity":2}]}'
+```
+
 ## Error format
 
 Every error response has the same JSON shape:
@@ -29,7 +48,7 @@ Every error response has the same JSON shape:
 
 | # | Problem | PR |
 |---|---------|----|
-| 1 | Equipment and Rental API | |
+| 1 | Equipment and Rental API | [#1](../../pull/1) |
 | 2 | Rental Search | |
 | 3 | Overlapping Reservation Limits | |
 | 4 | Cancellation and Rental Revenue Report | |
